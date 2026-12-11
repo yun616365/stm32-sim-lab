@@ -1,0 +1,32 @@
+# Build output
+build/
+build-*/
+cmake-build-*/
+*.o
+*.obj
+*.exe
+*.out
+*.a
+*.lib
+
+# Coverage
+*.gcda
+*.gcno
+*.gcov
+coverage/
+htmlcov/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generated capture data
+data/*.csv
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

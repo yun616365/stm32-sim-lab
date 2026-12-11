@@ -1,0 +1,172 @@
+# STM32 Sim Lab
+
+**无需开发板，在 PC 上运行、测试和演示 STM32 固件。**
+
+![C11](https://img.shields.io/badge/C-11-blue.svg)
+![tests](https://img.shields.io/badge/tests-136%20passed-brightgreen.svg)
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)
+![license](https://img.shields.io/badge/license-MIT-green.svg)
+
+> A hardware-free simulation and testing framework for STM32 firmware.
+> The portable C core talks to a `hal_t` interface; a PC backend implements
+> that interface with a register-level virtual MAX30102 and a synthetic PPG
+> generator. The same firmware logic runs on a laptop, in CI, or on the board.
+
+---
+
+## 为什么做这个项目
+
+嵌入式项目通常只能在开发板上验证：换一台电脑、换一个面试官，就无法复现。
+这个项目把"硬件相关"和"业务逻辑"彻底分开：
+
+- **`core/`** 只依赖 C11 标准库，包含 MAX30102 驱动、PPG 滤波、心率估计。
+- **`hal/`** 定义 5 个函数指针：I2C 读写、GPIO、毫秒计时、延时。
+- **`platform/host/`** 用虚拟 MAX30102（带 32 级 FIFO 和指针寄存器）在 PC 上跑完整数据链路。
+- **`platform/stm32/`** 用 STM32 HAL 实现同一个接口，核心代码零修改即可上板。
+
+没有硬件，也能复现"传感器采样 → FIFO 读取 → 滤波 → 峰值检测 → 心率输出"的全过程。
+
+![demo](docs/demo.gif)
+
+*20 秒仿真动画：原始 PPG、0.5–4 Hz 带通输出、心率与信号质量随时间收敛。
+静态版本见 [docs/demo.png](docs/demo.png)。*
+
+## 架构
+
+```mermaid
+flowchart LR
+    APP[main_sim] --> DRV[MAX30102 driver]
+    DRV --> HAL[hal_t 接口]
+    HAL --> HOST[host 后端]
+    HOST --> VIRT[虚拟 MAX30102<br/>32 级 FIFO]
+    VIRT --> GEN[合成 PPG 信号]
+    DRV --> PIPE[PPG pipeline]
+    PIPE --> FILT[DC 去除 + 0.5-4 Hz 带通]
+    FILT --> HR[自适应峰值检测<br/>中值 RR + 质量评估]
+    HAL -. 上板时替换 .-> STM[STM32 HAL 后端]
+```
+
+核心代码不包含任何厂商头文件。更换后端，就能在 PC 与 MCU 之间切换。
+
+## 快速开始
+
+### Windows（Git Bash + MSYS2/MinGW gcc）
+
+```bash
+./build.sh
+./build/sim > data/demo_ppg.csv
+
+python -m pip install -r tools/requirements.txt
+python tools/plot_ppg.py data/demo_ppg.csv --output docs/demo.png
+python tools/make_demo_gif.py data/demo_ppg.csv --output docs/demo.gif
+```
+
+### Linux / macOS / 任意带 CMake 的环境
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+
+./build/sim > data/demo_ppg.csv
+python3 tools/plot_ppg.py data/demo_ppg.csv --output docs/demo.png
+python3 tools/make_demo_gif.py data/demo_ppg.csv --output docs/demo.gif
+```
+
+仿真器把 CSV 写到标准输出，把摘要写到标准错误：
+
+```text
+simulated 20000 ms | 200 rows | final bpm=70.6 | quality=0.95
+```
+
+> 合成信号的心率在 72 bpm 附近缓慢波动，因此最终值会略有差异，这是预期行为。
+
+## 测试
+
+```text
+[ RUN      ] test_ring_buffer
+[       OK ] test_ring_buffer
+[ RUN      ] test_ppg_filter
+[       OK ] test_ppg_filter
+[ RUN      ] test_hr_estimator
+[       OK ] test_hr_estimator
+[ RUN      ] test_ppg_pipeline
+[       OK ] test_ppg_pipeline
+[ RUN      ] test_max30102
+[       OK ] test_max30102
+
+136 checks, 0 failure(s)
+```
+
+5 组测试覆盖：
+
+| 测试 | 验证内容 |
+|---|---|
+| `test_ring_buffer` | 环形缓冲回绕、满覆盖、弹出、清空 |
+| `test_ppg_filter` | 直流收敛、1.2 Hz 通带、20 Hz 阻带 |
+| `test_hr_estimator` | 72/60 bpm 估计误差、峰值数量、信号质量 |
+| `test_ppg_pipeline` | 合成 PPG 端到端心率估计 |
+| `test_max30102` | 部件 ID、100 ms 读 10 个样本、FIFO 溢出标志 |
+
+也可以直接用 CMake 只跑测试：
+
+```bash
+ctest --test-dir build -C Release --output-on-failure
+```
+
+## 目录结构
+
+```text
+.
+├─ core/                 # 可移植 C 核心（无厂商头文件）
+│  ├─ include/core/
+│  │  ├─ max30102.h
+│  │  ├─ ppg_filter.h
+│  │  ├─ hr_estimator.h
+│  │  ├─ ppg_pipeline.h
+│  │  └─ ring_buffer.h
+│  └─ src/
+├─ hal/include/hal/hal.h # 5 个函数指针的硬件抽象
+├─ platform/
+│  ├─ host/              # PC 后端：虚拟传感器 + 合成信号 + 仿真入口
+│  └─ stm32/             # STM32 HAL 移植模板
+├─ tests/                # 5 组单元测试，136 项断言
+├─ tools/                # CSV → PNG / GIF
+├─ docs/architecture.md  # 设计说明与移植指南
+└─ .github/workflows/    # Linux + Windows CI
+```
+
+## 设计要点
+
+- **依赖注入**：驱动只持有 `const hal_t *`，测试和仿真可以注入任意后端。
+- **寄存器级虚拟传感器**：虚拟 MAX30102 实现指针寄存器、6 字节 FIFO 字和溢出计数，驱动代码无需为仿真写分支。
+- **固定 100 Hz 采样**：仿真以 10 ms 步进推进时间，10 秒仿真在毫秒内跑完。
+- **可解释的信号链**：慢速 DC 跟踪 + RBJ 双二阶带通，参数集中在 `ppg_filter_init()`。
+- **鲁棒的心率估计**：自适应阈值、300 ms 不应期、5 点中值 RR；用 RR 变异系数给出 0–1 的信号质量。
+- **无动态内存**：所有缓冲由调用方提供，适合放进 MCU 的 `.bss`。
+
+更完整的设计权衡见 [docs/architecture.md](docs/architecture.md)。
+
+## 移植到 STM32
+
+以 STM32U5 + HAL 为例：
+
+1. 用 `HAL_I2C_Mem_Read/Write` 实现 `i2c_read/i2c_write`；
+2. 用 `HAL_GPIO_WritePin` 实现 `gpio_write`；
+3. 用 `HAL_GetTick` 和 `HAL_Delay` 实现 `tick_ms/delay_ms`；
+4. 在 10 ms 定时器回调里调用 `ppg_pipeline_process()`；
+5. 只编译 `core/src/*.c`，不要链接 `platform/host/`。
+
+`platform/stm32/hal_stm32_template.c` 提供了可直接改的骨架。
+
+## Roadmap
+
+- [x] v0.1：虚拟 MAX30102、PPG 心率链路、136 项断言、CI
+- [ ] v0.2：录制/回放真实手表 CSV，和参考心率对比
+- [ ] v0.3：OLED 页面状态机、按键消抖、温湿度/IMU 虚拟设备
+- [ ] v0.4：ASan/UBSan、覆盖率门禁、FIFO 解析 fuzz
+- [ ] v1.0：Release、演示视频、英文文档
+
+## License
+
+[MIT](LICENSE)
