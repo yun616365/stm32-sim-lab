@@ -81,6 +81,23 @@ simulated 20000 ms | 200 rows | final bpm=70.6 | quality=0.95
 
 > 合成信号的心率在 72 bpm 附近缓慢波动，因此最终值会略有差异，这是预期行为。
 
+## 命令行参数
+
+```text
+usage: ./build/sim [--bpm 30-220] [--duration 1-3600]
+  --bpm       heart rate to synthesise (default 72)
+  --duration  simulated length in seconds (default 20)
+```
+
+```bash
+# 90 bpm 跑 10 秒，CSV 写入 data/test.csv
+./build/sim --bpm 90 --duration 10 > data/test.csv
+```
+
+- `--bpm`：合成心率，范围 30–220，默认 72；
+- `--duration`：仿真时长（秒），范围 1–3600，默认 20；
+- 缺值、非法值或超出范围时，打印用法并以退出码 1 结束。
+
 ## 测试
 
 ```text
