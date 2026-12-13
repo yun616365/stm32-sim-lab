@@ -19,6 +19,7 @@
 - 新增 `--replay-hr`：直接回放 `t_ms,bpm[,quality]` CSV，通过心率报警状态机
 - 新增 `examples/hr_demo.csv`（会触发信号差、突变、偏高、偏低）与 `docs/interview_demo.md`（5 分钟面试演示流程）
 - `tools/quick_test.py --plot` 可为任意记录生成 `docs/hr_compare_<记录>.png`
+- 新增 `tools/demo_gui.py` 与 `demo_gui.bat`：桌面演示窗口（一键自检、报警演示、真实回放、选记录出图）
 
 ## v0.1.0 - 2026-12-11
 

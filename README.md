@@ -67,6 +67,17 @@ python tools/plot_ppg.py data/demo_ppg.csv --output docs/demo.png
 python tools/make_demo_gif.py data/demo_ppg.csv --output docs/demo.gif
 ```
 
+### 桌面演示窗口（Windows，可选）
+
+不想敲命令时，双击项目根目录的 **`demo_gui.bat`**：
+
+- **① 一键自检**：跑合成 72 bpm + 真实 001_1，显示 PASS/FAIL；
+- **② 报警演示**：播放 `examples/hr_demo.csv`，依次出现信号差、突变、偏高、偏低；
+- **③ 真实 PPG 回放**：回放 001 号记录；
+- 下拉框选任意记录 → **生成对比图并打开**。
+
+窗口用 Python 自带的 Tkinter，不需要额外安装；命令行启动方式是 `python tools/demo_gui.py`。
+
 ### Linux / macOS / 任意带 CMake 的环境
 
 ```bash
