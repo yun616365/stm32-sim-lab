@@ -26,6 +26,7 @@ venv/
 data/*.csv
 data/mendeley/
 docs/ecg_*.png
+docs/hr_compare_*.png
 
 # Editors / OS
 .vscode/

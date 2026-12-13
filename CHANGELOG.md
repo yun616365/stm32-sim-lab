@@ -17,6 +17,8 @@
 - 项目中文名改为“心率仿真、回放与预警平台”，README 标题同步更新（英文副名 STM32 Sim Lab 保留）
 - 新增 `tools/quick_test.py`：一条命令跑合成和真实数据自检，打印 PASS/FAIL；`--list` 查看本地可用记录
 - 新增 `--replay-hr`：直接回放 `t_ms,bpm[,quality]` CSV，通过心率报警状态机
+- 新增 `examples/hr_demo.csv`（会触发信号差、突变、偏高、偏低）与 `docs/interview_demo.md`（5 分钟面试演示流程）
+- `tools/quick_test.py --plot` 可为任意记录生成 `docs/hr_compare_<记录>.png`
 
 ## v0.1.0 - 2026-12-11
 
