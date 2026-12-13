@@ -15,6 +15,8 @@
 - 新增 `tools/demo.sh` 与 `docs/demo_terminal.mp4`：34 秒终端演示（构建、测试、报警、回放、出图）
 - README 开头补了一句通俗版介绍：用“智能手表测心跳”解释 PPG，ECG 注明是心电图
 - 项目中文名改为“心率仿真、回放与预警平台”，README 标题同步更新（英文副名 STM32 Sim Lab 保留）
+- 新增 `tools/quick_test.py`：一条命令跑合成和真实数据自检，打印 PASS/FAIL；`--list` 查看本地可用记录
+- 新增 `--replay-hr`：直接回放 `t_ms,bpm[,quality]` CSV，通过心率报警状态机
 
 ## v0.1.0 - 2026-12-11
 
