@@ -155,6 +155,13 @@ t_ms,bpm
 
 这条路径适合演示“真实心率 + 预警”：手表 App 能导出 bpm 的地方，整理成两列 CSV 就能跑。
 
+仓库里的 `examples/hr_demo.csv` 是一段 150 秒的演示数据，故意包含一次信号差、
+两次突变、一次偏高和一次偏低，直接看完整报警流程：
+
+```bash
+./build/sim --replay-hr examples/hr_demo.csv
+```
+
 ## 回放真实数据
 
 `--replay` 用同一套 `core/` 管线处理真实 PPG 波形，不再依赖合成信号。
@@ -230,9 +237,10 @@ python -m pip install -r tools/requirements.txt
 改完代码想快速确认没坏，不用记一串命令：
 
 ```bash
-python tools/quick_test.py            # 合成 72 bpm + 真实 001_1，最后打印 PASS/FAIL
-python tools/quick_test.py --list     # 看本地数据集有哪些记录可选（444 条）
-python tools/quick_test.py --record 002_1
+python tools/quick_test.py                     # 合成 72 bpm + 真实 001_1，最后打印 PASS/FAIL
+python tools/quick_test.py --list              # 看本地数据集有哪些记录可选（444 条）
+python tools/quick_test.py --record 002_1      # 换一条记录
+python tools/quick_test.py --record 002_1 --plot   # 顺带生成 docs/hr_compare_002_1.png
 ```
 
 输出示例：
@@ -243,6 +251,8 @@ python tools/quick_test.py --record 002_1
 
 RESULT: PASS
 ```
+
+面试演示的完整步骤见 [docs/interview_demo.md](docs/interview_demo.md)。
 
 ```text
 [ RUN      ] test_ring_buffer

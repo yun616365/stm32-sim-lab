@@ -85,7 +85,8 @@ def check_synthetic(sim: str, target: float, tolerance: float) -> bool:
 
 
 def check_real(sim: str, record: str, fs: float, skip: float,
-               window: float, max_mae: float) -> bool:
+               window: float, max_mae: float,
+               plot_path: str | None = None) -> bool:
     raw = os.path.join(DATASET, "Raw_data", f"{record}.csv")
     if not os.path.exists(raw):
         print(f"[2/2] real {record}: dataset not found")
@@ -116,12 +117,25 @@ def check_real(sim: str, record: str, fs: float, skip: float,
         _, peaks = hr_from_ecg(ecg, fs)
         mae = window_mae(t_ok, b_ok, peaks, fs, skip, window)
 
+        figure_note = None
+        if plot_path is not None:
+            out = os.path.join(ROOT, plot_path)
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            subprocess.run(
+                [sys.executable,
+                 os.path.join(ROOT, "tools", "plot_hr_compare.py"),
+                 raw, est, "--output", out],
+                check=True, capture_output=True)
+            figure_note = plot_path
+
     alerts = sum(1 for line in proc.stderr.splitlines()
                  if line.startswith("alert:"))
     ok = bool(np.isfinite(mae) and mae <= max_mae)
     print(f"[2/2] real {record} -> MAE {mae:.2f} bpm "
           f"({window:g} s windows, skip {skip:g} s), "
           f"{alerts} alert(s)  {'PASS' if ok else 'FAIL'}")
+    if figure_note is not None:
+        print(f"      figure: {figure_note}")
     return ok
 
 
@@ -138,6 +152,8 @@ def main() -> int:
                         help="real-data MAE threshold in bpm (default: 5)")
     parser.add_argument("--list", action="store_true",
                         help="list available recording ids and exit")
+    parser.add_argument("--plot", action="store_true",
+                        help="save docs/hr_compare_<record>.png")
     args = parser.parse_args()
 
     if args.list:
@@ -147,9 +163,10 @@ def main() -> int:
     print(f"simulator: {sim}")
     print(f"record:    {args.record}\n")
 
+    plot_path = f"docs/hr_compare_{args.record}.png" if args.plot else None
     ok_synthetic = check_synthetic(sim, 72.0, args.tolerance)
     ok_real = check_real(sim, args.record, args.fs, args.skip,
-                         args.window, args.max_mae)
+                         args.window, args.max_mae, plot_path)
 
     print()
     if ok_synthetic and ok_real:
