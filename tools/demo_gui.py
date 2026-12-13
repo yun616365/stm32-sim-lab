@@ -14,7 +14,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
@@ -80,6 +80,12 @@ class DemoApp:
                                                  padx=4, pady=4)
         ttk.Button(buttons, text="③ 真实 PPG 回放",
                    command=self.run_replay).grid(row=0, column=2,
+                                                 padx=4, pady=4)
+        ttk.Button(buttons, text="④ 导入心率 CSV",
+                   command=self.import_hr).grid(row=0, column=3,
+                                                padx=4, pady=4)
+        ttk.Button(buttons, text="⑤ 导入 PPG 波形",
+                   command=self.import_ppg).grid(row=0, column=4,
                                                  padx=4, pady=4)
 
         row = ttk.Frame(root)
@@ -153,6 +159,32 @@ class DemoApp:
                 "缺少数据", "data/mendeley/001_1_ppg.csv 不存在")
             return
         self.run([find_sim(), "--replay", PPG_SAMPLE, "--rate", "250"])
+
+    def import_hr(self) -> None:
+        """Choose a t_ms,bpm[,quality] CSV and feed it to the alert monitor."""
+        path = filedialog.askopenfilename(
+            title="选择心率 CSV（t_ms,bpm[,quality]）",
+            initialdir=ROOT,
+            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")])
+        if not path:
+            return
+        self.run([find_sim(), "--replay-hr", path])
+
+    def import_ppg(self) -> None:
+        """Choose a t_ms,ppg CSV, ask for its sampling rate, then replay it."""
+        path = filedialog.askopenfilename(
+            title="选择 PPG 波形 CSV（t_ms,ppg）",
+            initialdir=ROOT,
+            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")])
+        if not path:
+            return
+        rate = simpledialog.askfloat(
+            "采样率", "这个文件的采样率是多少 Hz？（例如 250）",
+            initialvalue=250.0, minvalue=50.0, maxvalue=1000.0,
+            parent=self.root)
+        if rate is None:
+            return
+        self.run([find_sim(), "--replay", path, "--rate", f"{rate:g}"])
 
     def run_plot(self) -> None:
         record = self.record.get()

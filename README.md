@@ -74,6 +74,8 @@ python tools/make_demo_gif.py data/demo_ppg.csv --output docs/demo.gif
 - **① 一键自检**：跑合成 72 bpm + 真实 001_1，显示 PASS/FAIL；
 - **② 报警演示**：播放 `examples/hr_demo.csv`，依次出现信号差、突变、偏高、偏低；
 - **③ 真实 PPG 回放**：回放 001 号记录；
+- **④ 导入心率 CSV**：选一个 `t_ms,bpm[,quality]` 文件，直接看报警；
+- **⑤ 导入 PPG 波形**：选 `t_ms,ppg` 文件并填采样率，走完整的滤波和心率估计；
 - 下拉框选任意记录 → **生成对比图并打开**。
 
 窗口用 Python 自带的 Tkinter，不需要额外安装；命令行启动方式是 `python tools/demo_gui.py`。
