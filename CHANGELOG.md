@@ -3,6 +3,9 @@
 ## Unreleased
 
 - 新增 `--bpm`（30–220）和 `--duration`（1–3600 秒）命令行参数，非法或缺值时打印用法并返回 1
+- 新增 `--replay FILE` 与 `--rate HZ`，可回放真实 PPG 波形
+- 新增 `tools/prep_dataset.py`、`tools/eval_replay.py` 和 `tools/benchmark.py`，用同步 ECG 计算参考心率并评估 MAE
+- 基准：19/20 条静息记录通过质量检查，311 个窗口平均 MAE 2.51 bpm
 
 ## v0.1.0 - 2026-12-11
 
