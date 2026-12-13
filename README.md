@@ -31,6 +31,9 @@
 *20 秒仿真动画：原始 PPG、0.5–4 Hz 带通输出、心率与信号质量随时间收敛。
 静态版本见 [docs/demo.png](docs/demo.png)。*
 
+*终端演示（34 秒）：构建、145 项测试、偏高/偏低报警、真实数据回放与对比图生成，
+见 [docs/demo_terminal.mp4](docs/demo_terminal.mp4)。*
+
 ## 架构
 
 ```mermaid
