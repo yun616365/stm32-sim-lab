@@ -98,6 +98,57 @@ usage: ./build/sim [--bpm 30-220] [--duration 1-3600]
 - `--duration`：仿真时长（秒），范围 1–3600，默认 20；
 - 缺值、非法值或超出范围时，打印用法并以退出码 1 结束。
 
+## 回放真实数据
+
+`--replay` 用同一套 `core/` 管线处理真实 PPG 波形，不再依赖合成信号。
+
+验证数据来自 Mendeley Data 的公开数据集：148 名健康受试者，250 Hz，手指接触式红光 + 红外双波长 PPG，同步 1 导联 ECG，许可证 **CC BY 4.0**。
+
+> Li, S. "A dataset of simultaneous collected ECG and PPG signals."
+> Mendeley Data, v1, 2026. DOI: [10.17632/pz2zzr8vhm.1](https://doi.org/10.17632/pz2zzr8vhm.1)
+
+数据不进入仓库，下载解压到 `data/mendeley/` 后：
+
+```bash
+# 1. 把一条记录转成 t_ms,ppg 两列
+python tools/prep_dataset.py "Raw_data/001_1.csv" data/001_1_ppg.csv
+
+# 2. 回放，每秒输出一次估计心率
+./build/sim --replay data/001_1_ppg.csv --rate 250 > data/001_1_est.csv
+
+# 3. 用同一段记录的 ECG 计算参考心率，输出 MAE
+python tools/eval_replay.py "Raw_data/001_1.csv" data/001_1_est.csv
+```
+
+参考心率由项目自研的 R 波检测器（`tools/reference_hr.py`）从同步 ECG 计算，与 PPG 完全独立：5–15 Hz 带通 → 微分平方 → 150 ms 滑动平均 → 百分位阈值 + 300 ms 不应期。它已与 `wfdb` 的 XQRS 交叉验证：20 条静息记录中 19 条一致（±5 bpm）；唯一不一致的 005 号经核对是 XQRS 受低振幅 ECG 影响，自研结果与 PPG 频谱一致。ECG 与 PPG 频谱相差超过 10 bpm 的记录仍会被自动排除。
+
+### 基准结果
+
+前 20 名受试者的静息记录，10 秒评估窗口，跳过前 20 秒收敛期：
+
+| 项目 | 结果 |
+|---|---|
+| 参与评估 | 20 / 20 条 |
+| 单条记录 MAE | 0.90–4.80 bpm |
+| 平均 MAE | **2.53 bpm**（327 个窗口） |
+| ECG 参考 | 自研检测器；与 XQRS 19/20 一致 |
+
+复现整张表：
+
+```bash
+python tools/benchmark.py \
+    --dataset "data/mendeley/A dataset of simultaneous collected ECG and PPG signals" \
+    --subjects 1-20
+```
+
+`--state 2` / `--state 3` 可评估轻运动和中等运动后的记录。运动后误差明显变大，且个别记录的 ECG 参考质量不稳定，静息结果才是目前的主结论。
+
+数据集处理和 R 波检测依赖外部 Python 包：
+
+```bash
+python -m pip install -r tools/requirements.txt
+```
+
 ## 测试
 
 ```text
@@ -148,7 +199,7 @@ ctest --test-dir build -C Release --output-on-failure
 │  ├─ host/              # PC 后端：虚拟传感器 + 合成信号 + 仿真入口
 │  └─ stm32/             # STM32 HAL 移植模板
 ├─ tests/                # 5 组单元测试，136 项断言
-├─ tools/                # CSV → PNG / GIF
+├─ tools/                # CSV → PNG/GIF，数据集转换与回放评估
 ├─ docs/architecture.md  # 设计说明与移植指南
 └─ .github/workflows/    # Linux + Windows CI
 ```
