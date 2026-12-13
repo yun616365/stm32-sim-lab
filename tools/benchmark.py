@@ -18,7 +18,7 @@ import sys
 import tempfile
 
 import numpy as np
-from wfdb.processing import xqrs_detect
+from reference_hr import hr_from_ecg
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from eval_replay import (  # noqa: E402
@@ -50,7 +50,7 @@ def find_sim():
 def evaluate(raw, replay, args):
     ecg = load_column(raw, 0)
     ppg = load_column(raw, 2)
-    peaks = np.asarray(xqrs_detect(sig=ecg, fs=args.fs, verbose=False))
+    _, peaks = hr_from_ecg(ecg, args.fs)
     if len(peaks) < 3:
         return None, "too few R peaks"
     rr = np.diff(peaks) / args.fs

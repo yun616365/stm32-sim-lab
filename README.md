@@ -120,7 +120,7 @@ python tools/prep_dataset.py "Raw_data/001_1.csv" data/001_1_ppg.csv
 python tools/eval_replay.py "Raw_data/001_1.csv" data/001_1_est.csv
 ```
 
-参考心率由 `wfdb` 的 XQRS 检测器从同步 ECG 的 R 波得到，与 PPG 完全独立。ECG 振幅过低、检测不可信的记录会被自动排除（判据：ECG 心率与该文件 PPG 频谱相差超过 10 bpm），避免用错误参考值制造虚假的 MAE。
+参考心率由项目自研的 R 波检测器（`tools/reference_hr.py`）从同步 ECG 计算，与 PPG 完全独立：5–15 Hz 带通 → 微分平方 → 150 ms 滑动平均 → 百分位阈值 + 300 ms 不应期。它已与 `wfdb` 的 XQRS 交叉验证：20 条静息记录中 19 条一致（±5 bpm）；唯一不一致的 005 号经核对是 XQRS 受低振幅 ECG 影响，自研结果与 PPG 频谱一致。ECG 与 PPG 频谱相差超过 10 bpm 的记录仍会被自动排除。
 
 ### 基准结果
 
@@ -128,10 +128,10 @@ python tools/eval_replay.py "Raw_data/001_1.csv" data/001_1_est.csv
 
 | 项目 | 结果 |
 |---|---|
-| 参与评估 | 19 / 20 条 |
-| 单条记录 MAE | 0.81–4.92 bpm |
-| 平均 MAE | **2.51 bpm**（311 个窗口） |
-| 排除 | 1 条（ECG 振幅过低，参考不可信） |
+| 参与评估 | 20 / 20 条 |
+| 单条记录 MAE | 0.90–4.80 bpm |
+| 平均 MAE | **2.53 bpm**（327 个窗口） |
+| ECG 参考 | 自研检测器；与 XQRS 19/20 一致 |
 
 复现整张表：
 

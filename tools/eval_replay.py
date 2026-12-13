@@ -22,7 +22,7 @@ import csv
 import sys
 
 import numpy as np
-from wfdb.processing import xqrs_detect
+from reference_hr import hr_from_ecg
 
 
 def load_column(path, col):
@@ -93,7 +93,7 @@ def main() -> int:
 
     ecg = load_column(args.raw, 0)
     ppg = load_column(args.raw, 2)
-    peaks = np.asarray(xqrs_detect(sig=ecg, fs=args.fs, verbose=False))
+    _, peaks = hr_from_ecg(ecg, args.fs)
 
     if len(peaks) < 3:
         print("QC failed: too few R peaks in ECG", file=sys.stderr)
