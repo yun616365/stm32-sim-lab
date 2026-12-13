@@ -1,6 +1,6 @@
-# STM32 Sim Lab
+# 心率仿真、回放与预警平台（STM32 Sim Lab）
 
-**无需开发板，在 PC 上运行、测试和演示 STM32 固件。**
+**无需开发板，在电脑上仿真心跳、回放真实 PPG 数据，并对心率异常给出预警。**
 
 ![C11](https://img.shields.io/badge/C-11-blue.svg)
 ![tests](https://img.shields.io/badge/tests-145%20passed-brightgreen.svg)

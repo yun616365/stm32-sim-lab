@@ -14,6 +14,7 @@
 - 新增 `tools/plot_hr_compare.py` 与 `docs/hr_compare.png`：估计 vs ECG 参考心率双曲线图，标出低质量区间、预热分界和 10 秒窗口 MAE（001 号记录 2.05 bpm）
 - 新增 `tools/demo.sh` 与 `docs/demo_terminal.mp4`：34 秒终端演示（构建、测试、报警、回放、出图）
 - README 开头补了一句通俗版介绍：用“智能手表测心跳”解释 PPG，ECG 注明是心电图
+- 项目中文名改为“心率仿真、回放与预警平台”，README 标题同步更新（英文副名 STM32 Sim Lab 保留）
 
 ## v0.1.0 - 2026-12-11
 
