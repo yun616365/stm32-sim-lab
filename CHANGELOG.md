@@ -13,6 +13,7 @@
 - 已知现象：回放 `001_1` 时 quality 有 4 段实测低于 0.5，`poor signal` 报警为真阳性（见 README“心率报警”）
 - 新增 `tools/plot_hr_compare.py` 与 `docs/hr_compare.png`：估计 vs ECG 参考心率双曲线图，标出低质量区间、预热分界和 10 秒窗口 MAE（001 号记录 2.05 bpm）
 - 新增 `tools/demo.sh` 与 `docs/demo_terminal.mp4`：34 秒终端演示（构建、测试、报警、回放、出图）
+- README 开头补了一句通俗版介绍：用“智能手表测心跳”解释 PPG，ECG 注明是心电图
 
 ## v0.1.0 - 2026-12-11
 
