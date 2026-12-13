@@ -169,6 +169,23 @@ python tools/benchmark.py \
 
 `--state 2` / `--state 3` 可评估轻运动和中等运动后的记录。运动后误差明显变大，且个别记录的 ECG 参考质量不稳定，静息结果才是目前的主结论。
 
+### 估计 vs 参考心率
+
+![001 号受试者估计与参考心率对比](docs/hr_compare.png)
+
+*001 号受试者静息记录：蓝色为 PPG 每秒估计（1 Hz），红色为 ECG 逐拍参考心率，
+浅红阴影是 `quality < 0.5` 的时段，灰色虚线之后才计入 MAE（跳过前 20 秒预热）。
+该记录 10 秒窗口 MAE = 2.05 bpm。*
+
+复现这张图：
+
+```bash
+./build/sim --replay data/mendeley/001_1_ppg.csv --rate 250 > data/mendeley/001_1_est.csv
+python tools/plot_hr_compare.py \
+    "data/mendeley/A dataset of simultaneous collected ECG and PPG signals/Raw_data/001_1.csv" \
+    data/mendeley/001_1_est.csv --output docs/hr_compare.png
+```
+
 数据集处理和 R 波检测依赖外部 Python 包：
 
 ```bash
@@ -229,7 +246,7 @@ ctest --test-dir build -C Release --output-on-failure
 │  ├─ host/              # PC 后端：虚拟传感器 + 合成信号 + 仿真入口
 │  └─ stm32/             # STM32 HAL 移植模板
 ├─ tests/                # 6 组单元测试，145 项断言
-├─ tools/                # CSV → PNG/GIF，数据集转换与回放评估
+├─ tools/                # CSV → PNG/GIF，数据集转换、回放评估与对比图
 ├─ docs/architecture.md  # 设计说明与移植指南
 └─ .github/workflows/    # Linux + Windows CI
 ```
