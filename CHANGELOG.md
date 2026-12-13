@@ -11,6 +11,7 @@
 - 仿真与回放模式每秒检查一次报警，提示写入 stderr，CSV 输出保持不变；估计器预热期不喂监视器，避免启动误报
 - 新增 `test_hr_monitor` 测试组，总断言 136 → 145
 - 已知现象：回放 `001_1` 时 quality 有 4 段实测低于 0.5，`poor signal` 报警为真阳性（见 README“心率报警”）
+- 新增 `tools/plot_hr_compare.py` 与 `docs/hr_compare.png`：估计 vs ECG 参考心率双曲线图，标出低质量区间、预热分界和 10 秒窗口 MAE（001 号记录 2.05 bpm）
 
 ## v0.1.0 - 2026-12-11
 
