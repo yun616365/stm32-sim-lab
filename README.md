@@ -91,6 +91,8 @@ simulated 20000 ms | 200 rows | final bpm=70.6 | quality=0.95
 
 ```text
 usage: ./build/sim [--bpm 30-220] [--duration 1-3600]
+       ./build/sim --replay FILE [--rate 50-1000]
+       ./build/sim --replay-hr FILE
   --bpm       heart rate to synthesise (default 72)
   --duration  simulated length in seconds (default 20)
 ```
@@ -102,6 +104,8 @@ usage: ./build/sim [--bpm 30-220] [--duration 1-3600]
 
 - `--bpm`：合成心率，范围 30–220，默认 72；
 - `--duration`：仿真时长（秒），范围 1–3600，默认 20；
+- `--replay` / `--rate`：回放 PPG 波形，见[回放真实数据](#回放真实数据)；
+- `--replay-hr`：直接回放心率数值 CSV，见[导入手表导出的心率数值](#导入手表导出的心率数值)；
 - 缺值、非法值或超出范围时，打印用法并以退出码 1 结束。
 
 ## 心率报警
@@ -129,6 +133,27 @@ usage: ./build/sim [--bpm 30-220] [--duration 1-3600]
 回放 `001_1_ppg.csv` 时会看到 4 次 `alert: poor signal` / `recovered: signal quality`。
 这不是误报：该记录在 4–10 秒、14–18 秒、168–172 秒的 quality 实测为
 0.27–0.497，另有 178 秒的一次 0.4979 紧贴阈值。高/低/突变三类心率报警全程未触发。
+
+### 导入手表导出的心率数值
+
+如果手里只有心率数值（每秒一个 bpm），不需要 PPG 波形，可以直接喂给报警状态机：
+
+```csv
+t_ms,bpm
+0,72
+1000,74
+2000,73
+```
+
+```bash
+./build/sim --replay-hr watch_hr.csv
+```
+
+- 时间列是从 0 开始的毫秒数，最好每秒一行；
+- 可选第三列 `quality`（0–1，默认 1.0），低于 0.5 会触发信号差提醒；
+- 报警提示同样只写标准错误，例如 `alert: heart rate high, rest and measure again`。
+
+这条路径适合演示“真实心率 + 预警”：手表 App 能导出 bpm 的地方，整理成两列 CSV 就能跑。
 
 ## 回放真实数据
 
@@ -199,6 +224,25 @@ python -m pip install -r tools/requirements.txt
 ```
 
 ## 测试
+
+### 一条命令自检
+
+改完代码想快速确认没坏，不用记一串命令：
+
+```bash
+python tools/quick_test.py            # 合成 72 bpm + 真实 001_1，最后打印 PASS/FAIL
+python tools/quick_test.py --list     # 看本地数据集有哪些记录可选（444 条）
+python tools/quick_test.py --record 002_1
+```
+
+输出示例：
+
+```text
+[1/2] synthetic 72 bpm -> 73.2 bpm (error 1.2)  PASS
+[2/2] real 001_1 -> MAE 2.05 bpm (10 s windows, skip 20 s), 4 alert(s)  PASS
+
+RESULT: PASS
+```
 
 ```text
 [ RUN      ] test_ring_buffer

@@ -28,11 +28,13 @@ static void print_usage(const char *prog)
     fprintf(stderr,
             "usage: %s [--bpm 30-220] [--duration 1-3600]\n"
             "       %s --replay FILE [--rate 50-1000]\n"
-            "  --bpm       heart rate to synthesise (default %.0f)\n"
-            "  --duration  simulated length in seconds (default %u)\n"
-            "  --replay    replay a t_ms,ppg CSV instead of synthesising\n"
-            "  --rate      replay sampling rate in Hz (default %.0f)\n",
-            prog, prog, (double)SIM_DEFAULT_BPM,
+            "       %s --replay-hr FILE\n"
+            "  --bpm        heart rate to synthesise (default %.0f)\n"
+            "  --duration   simulated length in seconds (default %u)\n"
+            "  --replay     replay a t_ms,ppg CSV instead of synthesising\n"
+            "  --rate       replay sampling rate in Hz (default %.0f)\n"
+            "  --replay-hr  replay a t_ms,bpm[,quality] CSV through the alert monitor\n",
+            prog, prog, prog, (double)SIM_DEFAULT_BPM,
             (unsigned)(SIM_DURATION_MS / 1000u),
             (double)SIM_REPLAY_DEFAULT_HZ);
 }
@@ -293,12 +295,68 @@ static int run_replay(const char *path, float fs_hz)
     return 0;
 }
 
+/* 心率数值回放：CSV 每行 t_ms,bpm[,quality]，直接喂给报警状态机。 */
+static int run_replay_hr(const char *path)
+{
+    FILE *file = fopen(path, "r");
+    if (file == NULL) {
+        fprintf(stderr, "cannot open heart-rate file: %s\n", path);
+        return 1;
+    }
+
+    hr_monitor_t monitor;
+    hr_monitor_init(&monitor);
+    uint32_t prev_alerts = 0u;
+    uint32_t next_update_ms = 1000u;
+
+    char line[256];
+    unsigned long samples = 0;
+    double last_t_ms = 0.0;
+    double last_bpm = 0.0;
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        double t_ms = 0.0;
+        double bpm = 0.0;
+        double quality = 1.0;
+
+        /* 两列 t_ms,bpm；可选的第三列是 quality，缺省按 1.0 算。 */
+        if (sscanf(line, "%lf,%lf,%lf", &t_ms, &bpm, &quality) < 2) {
+            continue;
+        }
+
+        last_t_ms = t_ms;
+        last_bpm = bpm;
+        samples++;
+
+        /* 每走过 1 秒数据时间，喂监视器一次。 */
+        if ((uint32_t)t_ms >= next_update_ms) {
+            uint32_t alerts = hr_monitor_update(&monitor, (float)bpm,
+                                                (float)quality);
+            report_alert_changes(alerts, &prev_alerts);
+            next_update_ms += 1000u;
+        }
+    }
+
+    fclose(file);
+
+    if (samples == 0ul) {
+        fprintf(stderr, "heart-rate file has no samples: %s\n", path);
+        return 1;
+    }
+
+    fprintf(stderr,
+            "replayed %lu heart-rate samples | %.1f s | final bpm=%.1f\n",
+            samples, last_t_ms / 1000.0, last_bpm);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     /* 先填默认值；命令行出现 --bpm / --duration 就覆盖掉 */
     float bpm = SIM_DEFAULT_BPM;
     uint32_t duration_ms = SIM_DURATION_MS;
     const char *replay_path = NULL;
+    const char *hr_path = NULL;
     float replay_rate = SIM_REPLAY_DEFAULT_HZ;
     int rate_given = 0;
 
@@ -330,6 +388,14 @@ int main(int argc, char **argv)
             }
             replay_path = argv[i + 1];
             i++;
+        } else if (strcmp(argv[i], "--replay-hr") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "missing value for %s\n", argv[i]);
+                print_usage(argv[0]);
+                return 1;
+            }
+            hr_path = argv[i + 1];
+            i++;
         } else if (strcmp(argv[i], "--rate") == 0) {
             if (i + 1 >= argc || parse_rate(argv[i + 1], &replay_rate) != 0) {
                 fprintf(stderr, "invalid or missing value for %s\n",
@@ -346,6 +412,12 @@ int main(int argc, char **argv)
         }
     }
 
+    if (replay_path != NULL && hr_path != NULL) {
+        fprintf(stderr, "--replay and --replay-hr are mutually exclusive\n");
+        print_usage(argv[0]);
+        return 1;
+    }
+
     if (replay_path == NULL && rate_given) {
         fprintf(stderr, "--rate requires --replay\n");
         print_usage(argv[0]);
@@ -354,6 +426,9 @@ int main(int argc, char **argv)
 
     if (replay_path != NULL) {
         return run_replay(replay_path, replay_rate);
+    }
+    if (hr_path != NULL) {
+        return run_replay_hr(hr_path);
     }
     return run_synthetic(bpm, duration_ms);
 }
