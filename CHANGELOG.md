@@ -7,6 +7,10 @@
 - 新增 `--replay FILE` 与 `--rate HZ`，可回放真实 PPG 波形
 - 新增 `tools/prep_dataset.py`、`tools/eval_replay.py` 和 `tools/benchmark.py`，用同步 ECG 计算参考心率并评估 MAE
 - 基准：20/20 条静息记录，327 个窗口平均 MAE 2.53 bpm
+- 新增 `core/heart_rate_monitor.{h,c}`：心率报警状态机——偏高（>100 持续 30 秒）、偏低（<50 持续 30 秒）、突变（与 10 秒前相差 >20 bpm）、信号差（quality <0.5）；偏高/偏低连续 3 秒正常后解除
+- 仿真与回放模式每秒检查一次报警，提示写入 stderr，CSV 输出保持不变；估计器预热期不喂监视器，避免启动误报
+- 新增 `test_hr_monitor` 测试组，总断言 136 → 145
+- 已知现象：回放 `001_1` 时 quality 有 4 段实测低于 0.5，`poor signal` 报警为真阳性（见 README“心率报警”）
 
 ## v0.1.0 - 2026-12-11
 

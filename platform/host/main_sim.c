@@ -1,8 +1,10 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/heart_rate_monitor.h"
 #include "core/max30102.h"
 #include "core/ppg_pipeline.h"
 #include "hal_host.h"
@@ -81,6 +83,55 @@ static int parse_duration_ms(const char *text, uint32_t *out_ms)
     return 0;
 }
 
+/*
+ * 比较这一秒和上一秒的报警快照，只在报警进入或恢复的那一秒打印。
+ * prev_alerts 由调用方保存，函数负责写回当前快照。
+ */
+static void report_alert_changes(uint32_t alerts, uint32_t *prev_alerts)
+{
+    if (prev_alerts == NULL) {
+        return;
+    }
+
+    /* 异或的结果：某一位为 1 表示这一秒该报警翻转了。 */
+    uint32_t changed = alerts ^ *prev_alerts;
+
+    if ((changed & HR_ALERT_HIGH) != 0u) {
+        if ((alerts & HR_ALERT_HIGH) != 0u) {
+            fprintf(stderr,
+                    "alert: heart rate high, rest and measure again\n");
+        } else {
+            fprintf(stderr, "recovered: heart rate high\n");
+        }
+    }
+
+    if ((changed & HR_ALERT_LOW) != 0u) {
+        if ((alerts & HR_ALERT_LOW) != 0u) {
+            fprintf(stderr, "alert: heart rate low, measure again\n");
+        } else {
+            fprintf(stderr, "recovered: heart rate low\n");
+        }
+    }
+
+    if ((changed & HR_ALERT_SUDDEN) != 0u) {
+        if ((alerts & HR_ALERT_SUDDEN) != 0u) {
+            fprintf(stderr, "alert: heart rate changed abruptly\n");
+        } else {
+            fprintf(stderr, "recovered: heart rate changed abruptly\n");
+        }
+    }
+
+    if ((changed & HR_ALERT_POOR_SIGNAL) != 0u) {
+        if ((alerts & HR_ALERT_POOR_SIGNAL) != 0u) {
+            fprintf(stderr, "alert: poor signal, adjust the sensor\n");
+        } else {
+            fprintf(stderr, "recovered: signal quality\n");
+        }
+    }
+
+    *prev_alerts = alerts;
+}
+
 /* 默认模式：用虚拟 MAX30102 生成合成波形。 */
 static int run_synthetic(float bpm, uint32_t duration_ms)
 {
@@ -96,6 +147,11 @@ static int run_synthetic(float bpm, uint32_t duration_ms)
 
     ppg_pipeline_t pipeline;
     ppg_pipeline_init(&pipeline, 100.0f);
+
+    hr_monitor_t monitor;
+    hr_monitor_init(&monitor);
+    uint32_t prev_alerts = 0u;
+    bool estimator_ready = false;
 
     printf("t_ms,raw_red,raw_ir,filtered,bpm,quality\n");
 
@@ -126,6 +182,24 @@ static int run_synthetic(float bpm, uint32_t duration_ms)
                 rows++;
             }
         }
+
+        /*
+         * 报警检查固定每秒一次，与监视器的约定一致。
+         * 估计器预热期间 quality 恒为 0，那不是“信号差”，先不喂监视器。
+         */
+        if ((t % 1000u) == 0u) {
+            float quality = ppg_pipeline_quality(&pipeline);
+
+            if (quality > 0.0f) {
+                estimator_ready = true;
+            }
+            if (estimator_ready) {
+                uint32_t alerts = hr_monitor_update(&monitor,
+                                                    ppg_pipeline_bpm(&pipeline),
+                                                    quality);
+                report_alert_changes(alerts, &prev_alerts);
+            }
+        }
     }
 
     fprintf(stderr,
@@ -147,6 +221,12 @@ static int run_replay(const char *path, float fs_hz)
 
     ppg_pipeline_t pipeline;
     ppg_pipeline_init(&pipeline, fs_hz);
+
+    hr_monitor_t monitor;
+    hr_monitor_init(&monitor);
+    uint32_t prev_alerts = 0u;
+    uint32_t next_update_ms = 1000u;
+    bool estimator_ready = false;
 
     /* 每 1 秒输出一行估计结果，文件不至于太长。 */
     uint32_t print_step = (uint32_t)(fs_hz + 0.5f);
@@ -179,6 +259,22 @@ static int run_replay(const char *path, float fs_hz)
                    t_ms,
                    (double)result.bpm,
                    (double)result.quality);
+        }
+
+        /* 每走过 1 秒回放时间，报警检查一次；预热期同样跳过。 */
+        if ((uint32_t)t_ms >= next_update_ms) {
+            float quality = ppg_pipeline_quality(&pipeline);
+
+            if (quality > 0.0f) {
+                estimator_ready = true;
+            }
+            if (estimator_ready) {
+                uint32_t alerts = hr_monitor_update(&monitor,
+                                                    ppg_pipeline_bpm(&pipeline),
+                                                    quality);
+                report_alert_changes(alerts, &prev_alerts);
+            }
+            next_update_ms += 1000u;
         }
     }
 

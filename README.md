@@ -3,7 +3,7 @@
 **无需开发板，在 PC 上运行、测试和演示 STM32 固件。**
 
 ![C11](https://img.shields.io/badge/C-11-blue.svg)
-![tests](https://img.shields.io/badge/tests-136%20passed-brightgreen.svg)
+![tests](https://img.shields.io/badge/tests-145%20passed-brightgreen.svg)
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)
 ![license](https://img.shields.io/badge/license-MIT-green.svg)
 
@@ -98,6 +98,32 @@ usage: ./build/sim [--bpm 30-220] [--duration 1-3600]
 - `--duration`：仿真时长（秒），范围 1–3600，默认 20；
 - 缺值、非法值或超出范围时，打印用法并以退出码 1 结束。
 
+## 心率报警
+
+`core/heart_rate_monitor.c` 是一个每秒调用一次的状态机：输入当前 bpm 和 quality，
+输出位图形式的报警标志。仿真和回放模式都会在运行时调用它，
+**报警提示只写标准错误，CSV 内容一行不变**。
+
+| 报警 | 触发条件 | 解除 |
+|---|---|---|
+| 偏高 | bpm > 100 持续 30 秒 | 连续 3 秒恢复正常 |
+| 偏低 | bpm < 50 持续 30 秒 | 连续 3 秒恢复正常 |
+| 突变 | 与 10 秒前相差超过 20 bpm | 下一秒差值回到范围内 |
+| 信号差 | quality < 0.5（瞬时） | quality 回到 0.5 以上 |
+
+`bpm <= 0` 表示估计器还没结果，不参与偏高/偏低计数；估计器预热期
+（quality 恒为 0）也先不喂监视器，避免启动瞬间误报。
+
+```bash
+./build/sim --bpm 120 --duration 40   # 约 30 秒后：alert: heart rate high ...
+./build/sim --bpm 45  --duration 40   # 约 37 秒后：alert: heart rate low ...
+./build/sim --duration 20             # 无报警
+```
+
+回放 `001_1_ppg.csv` 时会看到 4 次 `alert: poor signal` / `recovered: signal quality`。
+这不是误报：该记录在 4–10 秒、14–18 秒、168–172 秒的 quality 实测为
+0.27–0.497，另有 178 秒的一次 0.4979 紧贴阈值。高/低/突变三类心率报警全程未触发。
+
 ## 回放真实数据
 
 `--replay` 用同一套 `core/` 管线处理真实 PPG 波形，不再依赖合成信号。
@@ -162,11 +188,13 @@ python -m pip install -r tools/requirements.txt
 [       OK ] test_ppg_pipeline
 [ RUN      ] test_max30102
 [       OK ] test_max30102
+[ RUN      ] test_hr_monitor
+[       OK ] test_hr_monitor
 
-136 checks, 0 failure(s)
+145 checks, 0 failure(s)
 ```
 
-5 组测试覆盖：
+6 组测试覆盖：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -175,6 +203,7 @@ python -m pip install -r tools/requirements.txt
 | `test_hr_estimator` | 72/60 bpm 估计误差、峰值数量、信号质量 |
 | `test_ppg_pipeline` | 合成 PPG 端到端心率估计 |
 | `test_max30102` | 部件 ID、100 ms 读 10 个样本、FIFO 溢出标志 |
+| `test_hr_monitor` | 30 秒持续、3 秒恢复、10 秒窗突变、瞬时低质量、bpm=0 不触发 |
 
 也可以直接用 CMake 只跑测试：
 
@@ -192,13 +221,14 @@ ctest --test-dir build -C Release --output-on-failure
 │  │  ├─ ppg_filter.h
 │  │  ├─ hr_estimator.h
 │  │  ├─ ppg_pipeline.h
+│  │  ├─ heart_rate_monitor.h
 │  │  └─ ring_buffer.h
 │  └─ src/
 ├─ hal/include/hal/hal.h # 5 个函数指针的硬件抽象
 ├─ platform/
 │  ├─ host/              # PC 后端：虚拟传感器 + 合成信号 + 仿真入口
 │  └─ stm32/             # STM32 HAL 移植模板
-├─ tests/                # 5 组单元测试，136 项断言
+├─ tests/                # 6 组单元测试，145 项断言
 ├─ tools/                # CSV → PNG/GIF，数据集转换与回放评估
 ├─ docs/architecture.md  # 设计说明与移植指南
 └─ .github/workflows/    # Linux + Windows CI
@@ -230,7 +260,7 @@ ctest --test-dir build -C Release --output-on-failure
 ## Roadmap
 
 - [x] v0.1：虚拟 MAX30102、PPG 心率链路、136 项断言、CI
-- [ ] v0.2：录制/回放真实手表 CSV，和参考心率对比
+- [x] v0.2：回放真实 PPG 并与参考心率对比；心率报警状态机（偏高/偏低/突变/信号差）
 - [ ] v0.3：OLED 页面状态机、按键消抖、温湿度/IMU 虚拟设备
 - [ ] v0.4：ASan/UBSan、覆盖率门禁、FIFO 解析 fuzz
 - [ ] v1.0：Release、演示视频、英文文档

@@ -10,6 +10,7 @@ void test_ppg_filter(void);
 void test_hr_estimator(void);
 void test_ppg_pipeline(void);
 void test_max30102(void);
+void test_hr_monitor(void);
 
 int main(void)
 {
@@ -18,6 +19,7 @@ int main(void)
     RUN_TEST(test_hr_estimator);
     RUN_TEST(test_ppg_pipeline);
     RUN_TEST(test_max30102);
+    RUN_TEST(test_hr_monitor);
 
     printf("\n%d checks, %d failure(s)\n", g_test_checks, g_test_failures);
     return (g_test_failures == 0) ? 0 : 1;
