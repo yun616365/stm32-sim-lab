@@ -18,6 +18,7 @@ set(CORE_SOURCES
     core/src/hr_estimator.c
     core/src/ppg_pipeline.c
     core/src/max30102.c
+    core/src/heart_rate_monitor.c
 )
 
 set(HOST_SOURCES
@@ -53,6 +54,7 @@ add_executable(core_tests
     tests/test_hr_estimator.c
     tests/test_ppg_pipeline.c
     tests/test_max30102.c
+    tests/test_hr_monitor.c
 )
 target_include_directories(core_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tests

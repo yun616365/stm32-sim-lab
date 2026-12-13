@@ -25,6 +25,7 @@ venv/
 # Generated capture data
 data/*.csv
 data/mendeley/
+docs/ecg_*.png
 
 # Editors / OS
 .vscode/
